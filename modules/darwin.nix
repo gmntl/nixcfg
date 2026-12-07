@@ -252,7 +252,6 @@
         spotify
         signal-desktop
         obsidian
-        vesktop
         protonmail-desktop
         nom
         spicetify-cli

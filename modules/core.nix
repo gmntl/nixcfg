@@ -139,7 +139,6 @@ top@{ inputs, ... }:
 
       home.packages = with pkgs; [
         python3
-        nil
         nixd
         nodejs
         nixfmt
