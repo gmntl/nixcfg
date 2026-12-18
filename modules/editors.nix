@@ -1,6 +1,6 @@
 {
   flake.modules.homeManager.editors =
-    { pkgs, lib, ... }:
+    { pkgs, lib, inputs, ... }:
     let
       guiEditors = !(pkgs.stdenv.hostPlatform.isLinux && pkgs.stdenv.hostPlatform.isAarch64);
     in
@@ -218,12 +218,14 @@
         profiles.default = {
           extensions = with pkgs.vscode-extensions; [
             catppuccin.catppuccin-vsc-icons
-            github.copilot
             rust-lang.rust-analyzer
             jnoortheen.nix-ide
             tamasfe.even-better-toml
             myriad-dreamin.tinymist
             tomoki1207.pdf
+            mkhl.direnv
+            inputs.nix-vscode-extensions.extensions.${pkgs.stdenv.hostPlatform.system}.vscode-marketplace.banacorn.agda-mode
+            inputs.nix-vscode-extensions.extensions.${pkgs.stdenv.hostPlatform.system}.vscode-marketplace.fstarlang.fstar-vscode-assistant
           ];
           userSettings = {
             "security.workspace.trust.untrustedFiles" = "open";
@@ -234,7 +236,19 @@
             "github.copilot.nextEditSuggestions.enabled" = true;
             "nix.enableLanguageServer" = true;
             "nix.serverPath" = "nixd";
+            "agdaMode.connection.downloadPolicy" = "No, and don't ask again";
           };
+          keybindings = [
+            {
+              key = "cmd+s";
+              command = "runCommands";
+              args.commands = [
+                "workbench.action.files.save"
+                "agda-mode.load"
+              ];
+              when = "editorLangId == agda || editorLangId =~ /^lagda-/";
+            }
+          ];
         };
       };
     };

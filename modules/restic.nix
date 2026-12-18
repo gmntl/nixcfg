@@ -48,7 +48,10 @@
             "buildkit"
             "tmp"
           ]
-          ++ [ "${snapshot}/var/lib/systemd/coredump" ];
+          ++ [
+            "${snapshot}/var/lib/systemd/coredump"
+            "${snapshot}/var/lib/nixos-containers"
+          ];
         extraBackupArgs = [ "--exclude-caches" ];
 
         timerConfig = {

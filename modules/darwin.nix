@@ -261,6 +261,9 @@
         nh
         brewCasks.tinycast
         brewCasks.bitwarden
+        (brewCasks.airmedia.overrideAttrs (old: {
+          src = old.src.overrideAttrs { curlOptsList = [ "--user-agent" "Mozilla/5.0" ]; };
+        }))
         brewCasks.ticktick
         brewCasks.whatsapp
         brewCasks.linearmouse
