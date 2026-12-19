@@ -16,6 +16,14 @@ let
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICwSyqo6+z5n76qV7WD4/HO2YjE9q5z6rmonk4mSUzcr"
       ];
     };
+    arhan = {
+      id = 2;
+      sshKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOszoxjIL7TtLJFZMThas9x573iKRnqkcy4HP4YyCAGz"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC5D/Bi471K5w8sKEc15G/EMQB1uq9LgmrsA+WpHiAi+"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICAxSQ93uNCnzP0erP5fg4kZRASi1IOsOXvLITS/Nav8"
+      ];
+    };
   };
   sshPort = friend: 2200 + friend.id;
   interfaces = map (name: "ve-${name}") (builtins.attrNames friends);
