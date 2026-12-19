@@ -207,7 +207,7 @@ in
       nixos.ntfy
       nixos.restic
       nixos.syncthing
-      nixos.friends
+      nixos.containers
       nixos.monitoring
     ];
   };

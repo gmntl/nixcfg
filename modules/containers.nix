@@ -4,7 +4,7 @@ let
     tcpPorts = [ ];
     udpPorts = [ ];
   };
-  friends = builtins.mapAttrs (_: friend: defaults // friend) {
+  containers = builtins.mapAttrs (_: c: defaults // c) {
     codemygame = {
       id = 1;
       sshKeys = [
@@ -25,11 +25,11 @@ let
       ];
     };
   };
-  sshPort = friend: 2200 + friend.id;
-  interfaces = map (name: "ve-${name}") (builtins.attrNames friends);
+  sshPort = c: 2200 + c.id;
+  interfaces = map (name: "ve-${name}") (builtins.attrNames containers);
 in
 {
-  flake.modules.nixos.friends =
+  flake.modules.nixos.containers =
     {
       config,
       lib,
@@ -39,9 +39,9 @@ in
     {
       assertions =
         let
-          list = builtins.attrValues friends;
-          tcp = lib.concatMap (f: [ (sshPort f) ] ++ f.tcpPorts) list;
-          udp = lib.concatMap (f: f.udpPorts) list;
+          list = builtins.attrValues containers;
+          tcp = lib.concatMap (c: [ (sshPort c) ] ++ c.tcpPorts) list;
+          udp = lib.concatMap (c: c.udpPorts) list;
           fw = config.networking.firewall;
           ifaces = builtins.attrValues fw.interfaces;
           hostTcp = fw.allowedTCPPorts ++ lib.concatMap (i: i.allowedTCPPorts) ifaces;
@@ -49,20 +49,20 @@ in
         in
         [
           {
-            assertion = lib.allUnique (map (f: f.id) list);
-            message = "friends: two friends have the same id";
+            assertion = lib.allUnique (map (c: c.id) list);
+            message = "containers: two containers have the same id";
           }
           {
             assertion = lib.allUnique tcp && lib.allUnique udp;
-            message = "friends: two friends use the same port";
+            message = "containers: two containers use the same port";
           }
           {
             assertion = !lib.any (p: lib.elem p hostTcp) tcp && !lib.any (p: lib.elem p hostUdp) udp;
-            message = "friends: a friend port is already used by caritas";
+            message = "containers: a container port is already used by caritas";
           }
           {
             assertion = lib.all (p: p >= 1024) (tcp ++ udp);
-            message = "friends: ports must be 1024 or higher, because friends do not have root";
+            message = "containers: ports must be 1024 or higher, because container users do not have root";
           }
         ];
 
@@ -72,32 +72,32 @@ in
       };
 
       networking.firewall.extraCommands = ''
-        iptables -w -t raw -N friends 2>/dev/null || iptables -w -t raw -F friends
-        iptables -w -t raw -C PREROUTING -j friends 2>/dev/null || iptables -w -t raw -A PREROUTING -j friends
+        iptables -w -t raw -N containers 2>/dev/null || iptables -w -t raw -F containers
+        iptables -w -t raw -C PREROUTING -j containers 2>/dev/null || iptables -w -t raw -A PREROUTING -j containers
       ''
       + lib.concatMapStrings (iface: ''
-        iptables -w -t raw -A friends -i ${iface} -d 100.64.0.0/10 -j DROP
-        iptables -w -t raw -A friends -i ${iface} -p tcp --dport 25 -j DROP
+        iptables -w -t raw -A containers -i ${iface} -d 100.64.0.0/10 -j DROP
+        iptables -w -t raw -A containers -i ${iface} -p tcp --dport 25 -j DROP
       '') interfaces;
       networking.firewall.extraStopCommands = ''
-        iptables -w -t raw -D PREROUTING -j friends 2>/dev/null || true
-        iptables -w -t raw -F friends 2>/dev/null || true
-        iptables -w -t raw -X friends 2>/dev/null || true
+        iptables -w -t raw -D PREROUTING -j containers 2>/dev/null || true
+        iptables -w -t raw -F containers 2>/dev/null || true
+        iptables -w -t raw -X containers 2>/dev/null || true
       '';
 
-      systemd.slices.machine-friends.sliceConfig = {
+      systemd.slices.machine-containers.sliceConfig = {
         CPUWeight = 20;
         IOWeight = 20;
         MemoryMax = "25%";
       };
 
       systemd.services = lib.mapAttrs' (
-        name: friend:
+        name: c:
         lib.nameValuePair "container@${name}" {
           serviceConfig = {
-            Slice = lib.mkForce "machine-friends.slice";
+            Slice = lib.mkForce "machine-containers.slice";
             ExecStartPre = lib.mkBefore [
-              (pkgs.writeShellScript "friend-disk-${name}" ''
+              (pkgs.writeShellScript "container-disk-${name}" ''
                 set -eu
                 PATH=${
                   lib.makeBinPath [
@@ -109,33 +109,33 @@ in
                 btrfs qgroup show / >/dev/null 2>&1 || btrfs quota enable --simple /
                 mkdir -p /var/lib/nixos-containers
                 btrfs subvolume show "$dir" >/dev/null 2>&1 || btrfs subvolume create "$dir"
-                btrfs qgroup limit ${friend.disk} "$dir"
+                btrfs qgroup limit ${c.disk} "$dir"
               '')
             ];
           };
         }
-      ) friends;
+      ) containers;
 
-      containers = lib.mapAttrs (name: friend: {
+      containers = lib.mapAttrs (name: c: {
         autoStart = true;
         privateNetwork = true;
         privateUsers = "pick";
-        hostAddress = "10.250.${toString friend.id}.1";
-        localAddress = "10.250.${toString friend.id}.2";
+        hostAddress = "10.250.${toString c.id}.1";
+        localAddress = "10.250.${toString c.id}.2";
         forwardPorts = [
           {
-            hostPort = sshPort friend;
+            hostPort = sshPort c;
             containerPort = 22;
           }
         ]
         ++ map (port: {
           hostPort = port;
           protocol = "tcp";
-        }) friend.tcpPorts
+        }) c.tcpPorts
         ++ map (port: {
           hostPort = port;
           protocol = "udp";
-        }) friend.udpPorts;
+        }) c.udpPorts;
 
         config =
           { lib, pkgs, ... }:
@@ -149,8 +149,8 @@ in
             ];
             services.resolved.enable = true;
 
-            networking.firewall.allowedTCPPorts = friend.tcpPorts;
-            networking.firewall.allowedUDPPorts = friend.udpPorts;
+            networking.firewall.allowedTCPPorts = c.tcpPorts;
+            networking.firewall.allowedUDPPorts = c.udpPorts;
 
             services.openssh = {
               enable = true;
@@ -164,8 +164,18 @@ in
             users.users.${name} = {
               isNormalUser = true;
               linger = true;
-              openssh.authorizedKeys.keys = friend.sshKeys;
+              openssh.authorizedKeys.keys = c.sshKeys;
             };
+
+            users.motd =
+              ''
+                Welcome, ${name}!
+
+                To install tools:
+                  nix shell nixpkgs#<pkg>          for this shell only
+                  nix profile add nixpkgs#<pkg>    keep it installed
+                  echo "use flake" > .envrc        per project with direnv
+              '';
 
             systemd.tmpfiles.rules = [
               "d /nix/var/nix/profiles/per-user 0755 root root -"
@@ -187,6 +197,6 @@ in
               htop
             ];
           };
-      }) friends;
+      }) containers;
     };
 }

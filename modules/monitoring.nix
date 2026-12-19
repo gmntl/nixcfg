@@ -17,12 +17,12 @@ let
     uid = "victoriametrics";
   };
 
-  friendsSlice = "/machine.slice/machine-friends.slice";
-  friendUnits = ''id=~"${friendsSlice}/container@[^/]+[.]service"'';
+  containersSlice = "/machine.slice/machine-containers.slice";
+  containerUnits = ''id=~"${containersSlice}/container@[^/]+[.]service"'';
   serviceUnits = ''id=~"/system[.]slice/[^/]+[.]service"'';
-  byFriend = expr: ''label_replace(${expr}, "friend", "$1", "id", ".*/container@([^/]+)[.]service")'';
+  byContainer = expr: ''label_replace(${expr}, "container", "$1", "id", ".*/container@([^/]+)[.]service")'';
   byService = expr: ''label_replace(${expr}, "service", "$1", "id", "/system[.]slice/([^/]+)[.]service")'';
-  byVeth = expr: ''label_replace(${expr}, "friend", "$1", "device", "ve-(.+)")'';
+  byVeth = expr: ''label_replace(${expr}, "container", "$1", "device", "ve-(.+)")'';
 
   pos = x: y: w: h: { inherit x y w h; };
   q = refId: legendFormat: expr: { inherit refId legendFormat expr; };
@@ -72,24 +72,24 @@ let
         (q "A" "" "time() - node_boot_time_seconds")
       ])
 
-      (row 5 "Friends")
+      (row 5 "Containers")
       (panel "timeseries" "CPU (cores)" (pos 0 6 12 8) { unit = "short"; } [
-        (q "A" "{{friend}}" (
-          byFriend "rate(container_cpu_usage_seconds_total{${friendUnits}}[$__rate_interval])"
+        (q "A" "{{container}}" (
+          byContainer "rate(container_cpu_usage_seconds_total{${containerUnits}}[$__rate_interval])"
         ))
       ])
       (panel "timeseries" "Memory" (pos 12 6 12 8) { unit = "bytes"; } [
-        (q "A" "{{friend}}" (byFriend "container_memory_working_set_bytes{${friendUnits}}"))
-        (q "B" "limit, all friends" ''container_spec_memory_limit_bytes{id="${friendsSlice}"}'')
+        (q "A" "{{container}}" (byContainer "container_memory_working_set_bytes{${containerUnits}}"))
+        (q "B" "limit, all containers" ''container_spec_memory_limit_bytes{id="${containersSlice}"}'')
       ])
       (panel "bargauge" "Disk used of limit" (pos 0 14 12 8) percent [
         (q "A" "{{container}}" "nixos_container_disk_used_bytes / nixos_container_disk_limit_bytes")
       ])
       (panel "timeseries" "Network" (pos 12 14 12 8) { unit = "Bps"; } [
-        (q "A" "{{friend}} download" (
+        (q "A" "{{container}} download" (
           byVeth ''rate(node_network_transmit_bytes_total{device=~"ve-.+"}[$__rate_interval])''
         ))
-        (q "B" "{{friend}} upload" (
+        (q "B" "{{container}} upload" (
           byVeth ''rate(node_network_receive_bytes_total{device=~"ve-.+"}[$__rate_interval])''
         ))
       ])
@@ -306,6 +306,10 @@ in
           alerting = {
             rules.settings = {
               apiVersion = 1;
+              deleteRules = [
+                { uid = "friend-disk"; }
+                { uid = "friends-memory"; }
+              ];
               groups = [
                 {
                   orgId = 1;
@@ -313,17 +317,17 @@ in
                   folder = "caritas";
                   interval = "1m";
                   rules = [
-                    (rule "friend-disk" "Friend disk almost full"
+                    (rule "container-disk" "Container disk almost full"
                       "nixos_container_disk_used_bytes / nixos_container_disk_limit_bytes"
                       0.9
                       "10m"
                       "{{ $labels.container }} uses more than 90% of its disk limit"
                     )
-                    (rule "friends-memory" "Friends memory almost full"
-                      ''container_memory_working_set_bytes{id="${friendsSlice}"} / container_spec_memory_limit_bytes{id="${friendsSlice}"}''
+                    (rule "containers-memory" "Containers memory almost full"
+                      ''container_memory_working_set_bytes{id="${containersSlice}"} / container_spec_memory_limit_bytes{id="${containersSlice}"}''
                       0.9
                       "10m"
-                      "Friend containers use more than 90% of their shared memory limit"
+                      "Containers use more than 90% of their shared memory limit"
                     )
                     (rule "host-disk" "Disk almost full"
                       ''1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}''
