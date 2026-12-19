@@ -85,7 +85,7 @@ in
         iptables -w -t raw -X friends 2>/dev/null || true
       '';
 
-      systemd.slices.friends.sliceConfig = {
+      systemd.slices.machine-friends.sliceConfig = {
         CPUWeight = 20;
         IOWeight = 20;
         MemoryMax = "25%";
@@ -95,7 +95,7 @@ in
         name: friend:
         lib.nameValuePair "container@${name}" {
           serviceConfig = {
-            Slice = "friends.slice";
+            Slice = lib.mkForce "machine-friends.slice";
             ExecStartPre = lib.mkBefore [
               (pkgs.writeShellScript "friend-disk-${name}" ''
                 set -eu
