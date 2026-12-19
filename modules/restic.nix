@@ -40,6 +40,7 @@
             "open-webui/transformers_home"
             "open-webui/data/cache"
             "AdGuardHome/data/filters"
+            "victoriametrics"
           ]
           ++ map (d: "${snapshot}/var/lib/docker/${d}") [
             "overlay2"

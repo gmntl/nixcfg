@@ -208,6 +208,7 @@ in
       nixos.restic
       nixos.syncthing
       nixos.friends
+      nixos.monitoring
     ];
   };
 }

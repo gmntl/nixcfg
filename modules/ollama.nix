@@ -33,7 +33,7 @@ in
         inherit port;
         loadModels = [ model ];
         environmentVariables = commonEnv // {
-          OLLAMA_KEEP_ALIVE = "-1";
+          OLLAMA_KEEP_ALIVE = "30m";
           OLLAMA_MAX_LOADED_MODELS = "1";
         };
       };
