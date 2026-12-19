@@ -167,10 +167,18 @@ in
               openssh.authorizedKeys.keys = friend.sshKeys;
             };
 
+            systemd.tmpfiles.rules = [
+              "d /nix/var/nix/profiles/per-user 0755 root root -"
+              "d /nix/var/nix/profiles/per-user/${name} 0755 ${name} users -"
+              "L /home/${name}/.nix-profile - - - - /nix/var/nix/profiles/per-user/${name}/profile"
+            ];
+
             nix.settings.experimental-features = [
               "nix-command"
               "flakes"
             ];
+
+            programs.direnv.enable = true;
 
             environment.systemPackages = with pkgs; [
               git
