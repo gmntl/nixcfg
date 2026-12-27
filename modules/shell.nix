@@ -1,7 +1,7 @@
 top:
 {
   flake.modules.homeManager.shell =
-    { pkgs, config, ... }:
+    { pkgs, config, lib, ... }:
     let
       openCommand = if pkgs.stdenv.hostPlatform.isDarwin then "open" else "xdg-open";
       zedCommand =
@@ -9,6 +9,36 @@ top:
           ''^"${config.home.homeDirectory}/Applications/Home Manager Apps/Zed.app/Contents/MacOS/cli"''
         else
           "zeditor";
+      jjPromptTemplate = ''
+        separate(
+          " ",
+          if(empty, label("empty", "(empty)")),
+          if(!empty, separate(
+            " ",
+            label("diff modified", "Δ" ++ self.diff().files().len()),
+            label("diff added", "+" ++ self.diff().stat().total_added()),
+            label("diff removed", "-" ++ self.diff().stat().total_removed()),
+          )),
+          coalesce(
+            surround(
+              "\"",
+              "\"",
+              if(
+                description.first_line().substr(0, 24).starts_with(description.first_line()),
+                description.first_line().substr(0, 24),
+                description.first_line().substr(0, 23) ++ "…"
+              )
+            ),
+            label(if(empty, "empty"), description_placeholder)
+          ),
+          bookmarks.join(", "),
+          change_id.shortest(),
+          commit_id.shortest(),
+          if(conflict, label("conflict", "(conflict:" ++ self.conflicted_files().len() ++ ")")),
+          if(divergent, label("divergent prefix", "(divergent)")),
+          if(hidden, label("hidden prefix", "(hidden)")),
+        )
+      '';
     in
     {
       programs.direnv = {
@@ -100,6 +130,15 @@ top:
       programs.starship = {
         enable = true;
         enableNushellIntegration = true;
+        settings = {
+          right_format = "\${custom.jj}";
+          custom.jj = {
+            command = "jj --ignore-working-copy --no-integrate-operation --quiet --color always log --no-graph --revisions @ --template ${lib.escapeShellArg jjPromptTemplate}";
+            when = true;
+            shell = [ "sh" ];
+            format = "$output";
+          };
+        };
       };
 
       programs.yazi = {

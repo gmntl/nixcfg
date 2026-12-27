@@ -183,7 +183,16 @@
         };
     in
     {
-      nixpkgs.overlays = [ inputs.brew-nix.overlays.default ];
+      nixpkgs.overlays = [
+        inputs.brew-nix.overlays.default
+        (_: prev: {
+          gfxstream = prev.gfxstream.overrideAttrs (old: {
+            env = old.env // {
+              NIX_CFLAGS_COMPILE = "-Wno-error=incompatible-pointer-types";
+            };
+          });
+        })
+      ];
 
       programs.nushell.extraEnv = ''
         use std/util "path add"

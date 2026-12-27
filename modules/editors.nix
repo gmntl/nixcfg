@@ -1,6 +1,11 @@
 {
   flake.modules.homeManager.editors =
-    { pkgs, lib, inputs, ... }:
+    {
+      pkgs,
+      lib,
+      inputs,
+      ...
+    }:
     let
       guiEditors = !(pkgs.stdenv.hostPlatform.isLinux && pkgs.stdenv.hostPlatform.isAarch64);
     in
@@ -127,7 +132,10 @@
               command = "souls";
               args = [ ];
             };
-            rust-analyzer.environment.RUSTC_ICE = "0";
+            rust-analyzer = {
+              environment.RUSTC_ICE = "0";
+              config.cargo.features = "all";
+            };
           };
         };
       };
@@ -177,7 +185,7 @@
             hls.initialization_options.haskell.formattingProvider = "fourmolu";
             rust-analyzer.initialization_options = {
               check.command = "clippy";
-              # Applies to cargo, rustc and anything else it spawns.
+              cargo.features = "all";
               cargo.extraEnv.RUSTC_ICE = "0";
             };
           }
