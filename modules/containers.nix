@@ -175,12 +175,14 @@ in
 
             users.motd =
               ''
-                Welcome, ${name}!
+                Hey, ${name}!
 
                 To install tools:
                   nix shell nixpkgs#<pkg>          for this shell only
                   nix profile add nixpkgs#<pkg>    keep it installed
                   echo "use flake" > .envrc        per project with direnv
+
+                If you need any forwarded ports just let me know!
               '';
 
             systemd.tmpfiles.rules = [
