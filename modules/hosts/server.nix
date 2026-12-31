@@ -185,6 +185,7 @@ in
       imports = [ hm.base ];
 
       home.stateVersion = "26.05";
+      home.enableNixpkgsReleaseCheck = false;
 
       programs.git.signing.signByDefault = lib.mkForce false;
       programs.jujutsu.settings.revsets.git-sign-on-push = lib.mkForce "none()";
@@ -212,7 +213,7 @@ in
       nixos.containers
       nixos.monitoring
 
-      inputs.home-manager-stable.nixosModules.home-manager
+      inputs.home-manager.nixosModules.home-manager
       {
         home-manager.users.gabriel = hm.server-host;
         home-manager.backupFileExtension = "hm-bak";

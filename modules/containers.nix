@@ -24,12 +24,6 @@ let
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICAxSQ93uNCnzP0erP5fg4kZRASi1IOsOXvLITS/Nav8"
       ];
     };
-    lavender = {
-      id = 3;
-      sshKeys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO8GXCUk/CGL/1oolj+gnQq4LT0M04UrxIJZdr9FrIIw"
-      ];
-    };
   };
   sshPort = c: 2200 + c.id;
   interfaces = map (name: "ve-${name}") (builtins.attrNames containers);

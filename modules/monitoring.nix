@@ -137,7 +137,7 @@ let
       first = tfirst_over_time(probe_success[91d] offset -1d),
       end = clamp_max(time() + 86400, now() - 60),
       ratio(w, start) = clamp_max(up(w) * 30 / clamp_min(end - clamp_min(first, start), 30), 1),
-      total = ratio(90d, time() - 89 * 86400) @ end(),
+      total = range_last(ratio(90d, time() - 89 * 86400)),
     )
     ratio(1d, time())
       * on(service) group_left(uptime)
