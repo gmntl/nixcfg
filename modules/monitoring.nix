@@ -10,6 +10,7 @@ let
     node = 9100;
     cadvisor = 8091;
     ntfyBridge = 8092;
+    blackbox = 9115;
   };
   local = port: "127.0.0.1:${toString port}";
   ds = {
@@ -20,11 +21,20 @@ let
   containersSlice = "/machine.slice/machine-containers.slice";
   containerUnits = ''id=~"${containersSlice}/container@[^/]+[.]service"'';
   serviceUnits = ''id=~"/system[.]slice/[^/]+[.]service"'';
-  byContainer = expr: ''label_replace(${expr}, "container", "$1", "id", ".*/container@([^/]+)[.]service")'';
-  byService = expr: ''label_replace(${expr}, "service", "$1", "id", "/system[.]slice/([^/]+)[.]service")'';
+  byContainer =
+    expr: ''label_replace(${expr}, "container", "$1", "id", ".*/container@([^/]+)[.]service")'';
+  byService =
+    expr: ''label_replace(${expr}, "service", "$1", "id", "/system[.]slice/([^/]+)[.]service")'';
   byVeth = expr: ''label_replace(${expr}, "container", "$1", "device", "ve-(.+)")'';
 
-  pos = x: y: w: h: { inherit x y w h; };
+  pos = x: y: w: h: {
+    inherit
+      x
+      y
+      w
+      h
+      ;
+  };
   q = refId: legendFormat: expr: { inherit refId legendFormat expr; };
   row = y: title: {
     type = "row";
@@ -66,7 +76,9 @@ let
         (q "A" "" "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes")
       ])
       (panel "stat" "Disk used" (pos 12 1 6 4) percent [
-        (q "A" "" ''1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}'')
+        (q "A" ""
+          ''1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}''
+        )
       ])
       (panel "stat" "Uptime" (pos 18 1 6 4) { unit = "s"; } [
         (q "A" "" "time() - node_boot_time_seconds")
@@ -103,6 +115,89 @@ let
       (panel "timeseries" "Top memory" (pos 12 23 12 8) { unit = "bytes"; } [
         (q "A" "{{service}}" (byService "topk(8, container_memory_working_set_bytes{${serviceUnits}})"))
       ])
+    ];
+  };
+
+  httpProbes = {
+    AdGuard = "http://127.0.0.1:3000/";
+    Chat = "http://127.0.0.1:8082/health";
+    Darkspace = "https://darkspace.minatel.dev/";
+    Grafana = "http://${local ports.grafana}/api/health";
+    Headscale = "${top.config.flake.headscaleUrl}/health";
+    LiteLLM = "http://127.0.0.1:4000/health/liveliness";
+    Mail = "https://mail.minatel.dev/healthz/live";
+    Ntfy = "https://ntfy.minatel.dev/v1/health";
+    Rakazo = "https://rakazo.minatel.dev/";
+    Vaultwarden = "https://vault.minatel.dev/alive";
+  };
+
+  uptimeQuery = ''
+    WITH (
+      up(w) = sum_over_time(probe_success[w] offset -1d) default 0,
+      first = tfirst_over_time(probe_success[91d] offset -1d),
+      end = clamp_max(time() + 86400, now() - 60),
+      ratio(w, start) = clamp_max(up(w) * 30 / clamp_min(end - clamp_min(first, start), 30), 1),
+      total = ratio(90d, time() - 89 * 86400) @ end(),
+    )
+    ratio(1d, time())
+      * on(service) group_left(uptime)
+      count_values("uptime", floor(total * 10000) / 100) by (service)
+  '';
+
+  statusDashboard = {
+    uid = "status";
+    title = "Status";
+    schemaVersion = 39;
+    refresh = "1m";
+    time = {
+      from = "now-89d/d";
+      to = "now";
+    };
+    timezone = "utc";
+    panels = [
+      (
+        panel "status-history" "Uptime, last 90 days" (pos 0 0 24 18) (
+          percent
+          // {
+            decimals = 2;
+            color.mode = "thresholds";
+            custom = {
+              fillOpacity = 100;
+              lineWidth = 0;
+            };
+            thresholds = {
+              mode = "absolute";
+              steps = [
+                {
+                  color = "red";
+                  value = null;
+                }
+                {
+                  color = "orange";
+                  value = 0.95;
+                }
+                {
+                  color = "yellow";
+                  value = 0.99;
+                }
+                {
+                  color = "green";
+                  value = 0.999;
+                }
+              ];
+            };
+          }
+        ) [ (q "A" "{{service}}  {{uptime}}%" uptimeQuery // { interval = "1d"; }) ]
+        // {
+          options = {
+            showValue = "never";
+            rowHeight = 0.7;
+            colWidth = 0.7;
+            legend.showLegend = false;
+            tooltip.mode = "single";
+          };
+        }
+      )
     ];
   };
 
@@ -156,6 +251,32 @@ in
       ...
     }:
     let
+      probeJob = module: targets: {
+        job_name = "probe-${module}";
+        metrics_path = "/probe";
+        params.module = [ module ];
+        static_configs = lib.mapAttrsToList (service: target: {
+          targets = [ target ];
+          labels = { inherit service; };
+        }) targets;
+        relabel_configs = [
+          {
+            source_labels = [ "__address__" ];
+            target_label = "__param_target";
+          }
+          {
+            source_labels = [ "__param_target" ];
+            target_label = "instance";
+          }
+          {
+            target_label = "__address__";
+            replacement = local ports.blackbox;
+          }
+        ];
+      };
+      containerProbes = lib.mapAttrs' (
+        name: c: lib.nameValuePair "Container ${name}" "${c.localAddress}:22"
+      ) config.containers;
       grafanaDir = config.services.grafana.dataDir;
       dashboards = pkgs.linkFarm "grafana-dashboards" [
         {
@@ -168,6 +289,10 @@ in
         {
           name = "caritas.json";
           path = pkgs.writeText "caritas.json" (builtins.toJSON dashboard);
+        }
+        {
+          name = "status.json";
+          path = pkgs.writeText "status.json" (builtins.toJSON statusDashboard);
         }
       ];
     in
@@ -202,7 +327,11 @@ in
                   name = "victoriametrics";
                   port = ports.victoriametrics;
                 }
-              ];
+              ]
+            ++ [
+              (probeJob "http" httpProbes)
+              (probeJob "ssh" containerProbes)
+            ];
         };
       };
 
@@ -211,6 +340,35 @@ in
         listenAddress = "127.0.0.1";
         port = ports.node;
         extraFlags = [ "--collector.textfile.directory=${textfileDir}" ];
+      };
+
+      services.prometheus.exporters.blackbox = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        port = ports.blackbox;
+        configFile = (pkgs.formats.yaml { }).generate "blackbox.yml" {
+          modules = {
+            http = {
+              prober = "http";
+              timeout = "10s";
+              http = {
+                preferred_ip_protocol = "ip4";
+                valid_status_codes = [
+                  200
+                  401
+                ];
+              };
+            };
+            ssh = {
+              prober = "tcp";
+              timeout = "10s";
+              tcp = {
+                preferred_ip_protocol = "ip4";
+                query_response = [ { expect = "^SSH-2.0-"; } ];
+              };
+            };
+          };
+        };
       };
 
       services.cadvisor = {

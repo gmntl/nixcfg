@@ -1,15 +1,9 @@
-top@{ inputs, ... }:
+top:
 {
   flake.modules.nixos.core =
     { pkgs, ... }:
     {
-      nix = {
-        settings.experimental-features = [
-          "nix-command"
-          "flakes"
-        ];
-        settings.auto-optimise-store = true;
-      };
+      imports = [ top.config.flake.modules.nixos.base ];
 
       networking.networkmanager = {
         enable = true;
@@ -55,16 +49,11 @@ top@{ inputs, ... }:
           "wheel"
           "docker"
         ];
-        shell = pkgs.nushell;
       };
 
       environment.systemPackages = with pkgs; [
-        helix
-        nushell
         ghostty
-        git
         usbutils
-        jujutsu
         clang
         clang-tools
         libgcc
@@ -75,10 +64,7 @@ top@{ inputs, ... }:
         grim
         slurp
         satty
-        gnumake
-        cmake
       ];
-      environment.shells = [ pkgs.nushell ];
 
       programs.nix-ld = {
         enable = true;
@@ -121,56 +107,13 @@ top@{ inputs, ... }:
     { pkgs, ... }:
     {
       imports = with top.config.flake.modules.homeManager; [
-        shell
-        dev
+        base
         editors
       ];
 
-      home.username = "gabriel";
-      home.homeDirectory =
-        if pkgs.stdenv.hostPlatform.isDarwin then "/Users/gabriel" else "/home/gabriel";
       home.stateVersion = "25.11";
-      home.sessionVariables = {
-        EDITOR = "hx";
-        VISUAL = "hx";
-        GIT_EDITOR = "hx";
-        TERMINAL = "ghostty";
-      };
+      home.sessionVariables.TERMINAL = "ghostty";
 
-      home.packages = with pkgs; [
-        python3
-        nixd
-        nodejs
-        nixfmt
-        taplo
-        (typeshare.overrideAttrs { doCheck = false; })
-        typos
-        bat
-        ripgrep
-        fd
-        eza
-        zoxide
-        dust
-        diskus
-        hexyl
-        hyperfine
-        tokei
-        just
-        zellij
-        numbat
-        pastel
-        binocle
-        bottom
-        fastfetch
-        rage
-        aria2
-        ngrok
-        gh
-        ffmpeg
-        inputs.lexeme.packages.${pkgs.stdenv.hostPlatform.system}.default
-      ];
-
-      nixpkgs.config.allowUnfree = true;
-      programs.home-manager.enable = true;
+      home.packages = [ pkgs.binocle ];
     };
 }

@@ -1,14 +1,6 @@
 {
-  flake.modules.homeManager.editors =
-    {
-      pkgs,
-      lib,
-      inputs,
-      ...
-    }:
-    let
-      guiEditors = !(pkgs.stdenv.hostPlatform.isLinux && pkgs.stdenv.hostPlatform.isAarch64);
-    in
+  flake.modules.homeManager.helix =
+    { ... }:
     {
       programs.helix = {
         enable = true;
@@ -139,7 +131,19 @@
           };
         };
       };
+    };
 
+  flake.modules.homeManager.editors =
+    {
+      pkgs,
+      lib,
+      inputs,
+      ...
+    }:
+    let
+      guiEditors = !(pkgs.stdenv.hostPlatform.isLinux && pkgs.stdenv.hostPlatform.isAarch64);
+    in
+    {
       programs.zed-editor = lib.mkIf guiEditors {
         enable = true;
         package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin pkgs.brewCasks.zed;

@@ -3,6 +3,8 @@
   flake.modules.darwin.core =
     { lib, pkgs, ... }:
     {
+      imports = [ config.flake.modules.generic.base ];
+
       nix.enable = false;
 
       nixpkgs.config.allowUnfree = true;
@@ -14,23 +16,11 @@
         uid = 501;
         gid = 20;
         home = "/Users/gabriel";
-        shell = pkgs.nushell;
       };
 
-      environment.systemPackages = with pkgs; [
-        git
-        nushell
-        helix
-        jujutsu
-        gnumake
-        pkg-config
-        cmake
-      ];
+      environment.systemPackages = [ pkgs.pkg-config ];
 
-      environment.shells = [
-        pkgs.nushell
-        pkgs.zsh
-      ];
+      environment.shells = [ pkgs.zsh ];
 
       programs.zsh.enable = true;
 

@@ -1,6 +1,7 @@
 { config, inputs, ... }:
 let
   nixos = config.flake.modules.nixos;
+  hm = config.flake.modules.homeManager;
   sshKeys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKoIJOXJxo8qvxwGL/c2IFvNgNlXEI6564fcwVYAJhfE gabriel@minatel.dev"
     "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOaQl+6c95Y1pDqRwLU1c4jQVcJ6cuI5woLcJuqV8YhTtTe2cqLbfkZhWcs7DfiTA7C4SG35Op1Hde0tkIf0Bh8="
@@ -110,7 +111,10 @@ in
   flake.modules.nixos.server-host =
     { pkgs, ... }:
     {
-      imports = [ ./_server/hardware-configuration.nix ];
+      imports = [
+        ./_server/hardware-configuration.nix
+        nixos.base
+      ];
 
       nixpkgs.hostPlatform = "x86_64-linux";
       networking.hostName = "caritas";
@@ -155,23 +159,14 @@ in
       users.users.gabriel = {
         isNormalUser = true;
         extraGroups = [ "wheel" ];
-        shell = pkgs.nushell;
         openssh.authorizedKeys.keys = sshKeys;
       };
       security.sudo.wheelNeedsPassword = false;
-      environment.shells = [ pkgs.nushell ];
 
-      nix.settings = {
-        experimental-features = [
-          "nix-command"
-          "flakes"
-        ];
-        trusted-users = [
-          "root"
-          "@wheel"
-        ];
-        auto-optimise-store = true;
-      };
+      nix.settings.trusted-users = [
+        "root"
+        "@wheel"
+      ];
       nix.gc = {
         automatic = true;
         dates = "weekly";
@@ -179,13 +174,20 @@ in
       };
 
       environment.systemPackages = with pkgs; [
-        git
-        jujutsu
-        helix
-        nushell
         htop
         tmux
       ];
+    };
+
+  flake.modules.homeManager.server-host =
+    { lib, ... }:
+    {
+      imports = [ hm.base ];
+
+      home.stateVersion = "26.05";
+
+      programs.git.signing.signByDefault = lib.mkForce false;
+      programs.jujutsu.settings.revsets.git-sign-on-push = lib.mkForce "none()";
     };
 
   flake.nixosConfigurations.server = inputs.nixpkgs-stable.lib.nixosSystem {
@@ -209,6 +211,12 @@ in
       nixos.syncthing
       nixos.containers
       nixos.monitoring
+
+      inputs.home-manager-stable.nixosModules.home-manager
+      {
+        home-manager.users.gabriel = hm.server-host;
+        home-manager.backupFileExtension = "hm-bak";
+      }
     ];
   };
 }
