@@ -14,7 +14,6 @@
             line-number = "relative";
             bufferline = "multiple";
             idle-timeout = 0;
-            rulers = [ 80 ];
             cursorline = true;
             gutters = [
               "diagnostics"
