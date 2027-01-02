@@ -207,6 +207,7 @@ in
       nixos.darkspace
       nixos.adguardhome
       nixos.open-webui
+      nixos.grimmory
       nixos.ntfy
       nixos.restic
       nixos.syncthing

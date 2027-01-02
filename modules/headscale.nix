@@ -33,6 +33,8 @@ top: {
                   "adguard.tail.minatel.dev"
                   "chat"
                   "chat.tail.minatel.dev"
+                  "books"
+                  "books.tail.minatel.dev"
                   "grafana"
                   "grafana.tail.minatel.dev"
                 ];
